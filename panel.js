@@ -54,6 +54,69 @@ function getCard(id){return model.cards.find(c=>c.id===id)}
 function editBlock(cardId,blockId,fn){
  mutate(m=>{const b=m.cards.find(c=>c.id===cardId)?.blocks?.find(x=>x.id===blockId);if(b)fn(b)});
 }
+function syntaxTokens(text,language){
+ const aliases={py:'python',python3:'python',js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',sh:'bash',zsh:'bash',shell:'bash',cxx:'cpp','c++':'cpp','c#':'csharp',cs:'csharp',yml:'yaml'};
+ let lang=String(language||'').toLowerCase();lang=Object.prototype.hasOwnProperty.call(aliases,lang)?aliases[lang]:lang;
+ const words={
+ python:'and as assert async await break case class continue def del elif else except False finally for from global if import in is lambda match None nonlocal not or pass raise return True try while with yield',
+ javascript:'async await break case catch class const continue debugger default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while with yield',
+ typescript:'abstract any as async await boolean break case catch class const continue declare default else enum export extends false for from function if implements import in infer interface keyof let namespace never new null number of private protected public readonly return static string super switch this throw true try type typeof undefined unknown var void while',
+ bash:'if then else elif fi for while until do done case esac in function export local readonly return exit set unset source select break continue',
+ cpp:'alignas auto bool break case catch char class const constexpr continue default delete double else enum explicit extern false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while',
+ c:'auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Bool',
+ csharp:'abstract as async await bool break case catch class const continue decimal default delegate do double else enum event false finally float for foreach if in int interface internal is lock long namespace new null object out override params private protected public readonly ref return sealed static string struct switch this throw true try using var virtual void while',
+ json:'true false null', yaml:'true false null yes no on off',
+ sql:'select from where join inner left right full outer on group by order having as distinct insert into values update set delete create alter drop table index view union all limit offset asc desc null is not and or in exists case when then else end true false with',
+ html:'',css:''
+ };
+ if(!Object.prototype.hasOwnProperty.call(words,lang)||text.length>200000)return [{kind:'plain',text}];
+ const kw=new Set(words[lang].split(' '));
+ const hash=['python','bash','yaml'].includes(lang);
+ const slash=['javascript','typescript','cpp','c','csharp','css'].includes(lang);
+ const comment=lang==='html'?String.raw`<!--[\s\S]*?(?:-->|$)`:lang==='sql'?String.raw`--[^\n]*|/\*[\s\S]*?(?:\*/|$)`:slash?String.raw`//[^\n]*|/\*[\s\S]*?(?:\*/|$)`:hash?String.raw`#[^\n]*`:'(?!)';
+ const triple=lang==='python'?String.raw`(?:[rRuUbBfF]{0,2})(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$))|`:'';
+ const prefix=lang==='python'?'[rRuUbBfF]{0,2}':'';
+ const strings=triple+prefix+String.raw`(?:"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?)`+(['javascript','typescript','bash'].includes(lang)?'|'+String.raw`\x60(?:\\[\s\S]|[^\x60\\])*\x60?`:'');
+ const rx=new RegExp(String.raw`(?<comment>${comment})|(?<string>${strings})|(?<number>\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?))|(?<word>[A-Za-z_$][\w$]*)|(?<operator>[=+*/%<>!&|^~?:.-]+)`,'g');
+ const out=[];let end=0;
+ const builtins=new Set('print len range enumerate zip str int float bool list dict tuple set super sum min max open input abs isinstance getattr setattr sorted reversed map filter type Exception ValueError self cls'.split(' '));
+ for(const m of text.matchAll(rx)){
+  if(m.index>end)out.push({kind:'plain',text:text.slice(end,m.index)});
+  let kind=Object.keys(m.groups).find(k=>m.groups[k]!==undefined);
+  if(kind==='word'){
+   const word=lang==='sql'?m[0].toLowerCase():m[0];
+   kind=kw.has(word)?'keyword':lang==='python'&&builtins.has(word)?'builtin':/^\s*\(/.test(text.slice(m.index+m[0].length,m.index+m[0].length+100))?'function':'plain';
+  }
+  out.push({kind,text:m[0]});end=m.index+m[0].length;
+ }
+ if(end<text.length)out.push({kind:'plain',text:text.slice(end)});
+ return out;
+}
+function renderSyntax(pre,text,lang){
+ const frag=document.createDocumentFragment();
+ for(const token of syntaxTokens(text,lang)){
+  if(token.kind==='plain')frag.append(document.createTextNode(token.text));
+  else{const span=document.createElement('span');span.className='syntax-'+token.kind;span.textContent=token.text;frag.append(span)}
+ }
+ pre.replaceChildren(frag);
+}
+function makeCodeEditor(block,bar,cardId,b){
+ const lang=document.createElement('input');lang.className='language';lang.placeholder='python / bash';lang.setAttribute('aria-label','Linguaggio del codice');lang.setAttribute('list','code-languages');lang.value=b.language;bar.append(lang);
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copia';copy.onclick=()=>{const current=getCard(cardId)?.blocks?.find(x=>x.id===b.id);if(current)copyText(current.text,copy)};bar.append(copy);
+ const toggle=document.createElement('button');toggle.type='button';bar.append(toggle);
+ const input=document.createElement('textarea');input.className='code-input';input.spellcheck=false;input.setAttribute('wrap','off');input.placeholder='Incolla o scrivi il codice…';input.setAttribute('aria-label','Codice');input.value=b.text;
+ const pre=document.createElement('pre');pre.className='code-preview';pre.tabIndex=0;pre.setAttribute('aria-label','Codice formattato');
+ block.append(input,pre);
+ let editing=!b.text;
+ const preview=()=>renderSyntax(pre,input.value,lang.value);
+ const mode=(edit,focus=false)=>{editing=edit;input.hidden=!edit;pre.hidden=edit;toggle.textContent=edit?'Anteprima':'Modifica';if(edit){sizeText(input);if(focus)input.focus()}else preview()};
+ lang.oninput=()=>{const v=lang.value.replace(/[^a-zA-Z0-9_+#.-]/g,'');lang.value=v;editBlock(cardId,b.id,x=>x.language=v);if(!editing)preview()};
+ input.oninput=()=>{editBlock(cardId,b.id,x=>x.text=input.value);sizeText(input)};
+ input.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();input.setRangeText('    ',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input',{bubbles:true}))}});
+ toggle.onclick=()=>mode(!editing,true);
+ pre.ondblclick=()=>mode(true,true);
+ mode(editing);
+}
 function renderBlocks(container,cardId){
  container.replaceChildren();
  const card=getCard(cardId);
@@ -64,9 +127,7 @@ function renderBlocks(container,cardId){
   const title=document.createElement('span');title.textContent=b.type==='code'?'⌘ Codice':'☑ Checklist';bar.append(title);
   const button=(label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=fn;return x};
   if(b.type==='code'){
-   const lang=document.createElement('input');lang.className='language';lang.placeholder='bash / python';lang.setAttribute('aria-label','Linguaggio del codice');lang.value=b.language;lang.oninput=()=>{const v=lang.value.replace(/[^a-zA-Z0-9_+#.-]/g,'');lang.value=v;editBlock(cardId,b.id,x=>x.language=v)};bar.append(lang);
-   const copy=button('Copia',()=>{const current=getCard(cardId)?.blocks?.find(x=>x.id===b.id);if(current)copyText(current.text,copy)});bar.append(copy);
-   const input=document.createElement('textarea');input.className='code-input';input.spellcheck=false;input.placeholder='Incolla o scrivi il codice…';input.setAttribute('aria-label','Codice');input.value=b.text;input.oninput=()=>{editBlock(cardId,b.id,x=>x.text=input.value);sizeText(input)};block.append(input);
+   makeCodeEditor(block,bar,cardId,b);
   }else{
    const count=document.createElement('span');count.className='task-count';bar.append(count);
    const refreshCount=()=>{const items=getCard(cardId)?.blocks?.find(x=>x.id===b.id)?.items||[];count.textContent=items.filter(t=>t.done).length+'/'+items.length};
@@ -88,7 +149,7 @@ function renderBlocks(container,cardId){
 }
 function addBlock(cardId,type,container){
  const id=uid();
- mutate(m=>{const c=m.cards.find(x=>x.id===cardId);if(c){c.blocks??=[];c.blocks.push(type==='code'?{id,type,language:'',text:''}:{id,type,items:[{id:uid(),text:'',done:false}]})}});
+ mutate(m=>{const c=m.cards.find(x=>x.id===cardId);if(c){c.blocks??=[];c.blocks.push(type==='code'?{id,type,language:'python',text:''}:{id,type,items:[{id:uid(),text:'',done:false}]})}});
  renderBlocks(container,cardId);
  const newBlock=[...container.children].find(x=>x.dataset.blockId===id);
  newBlock?.querySelector(type==='code'?'.code-input':'.task-text')?.focus();
