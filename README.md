@@ -1,4 +1,4 @@
-# ChromeCallOuts 1.0.0
+# ChromeCallOuts 1.1.0
 
 Estensione Chrome Manifest V3 con pannello laterale scuro e callout richiudibili. Non è un plugin per Obsidian.
 
@@ -14,6 +14,12 @@ Estensione Chrome Manifest V3 con pannello laterale scuro e callout richiudibili
 - L'ingranaggio imposta i valori predefiniti per i prossimi callout e consente di esportare/importare un backup JSON.
 - I dieci font utilizzano i caratteri installati nel sistema, con fallback locali. Non occorre Internet.
 
+## Nuovo in 1.1.0
+- In ogni callout, **+ Codice** aggiunge un blocco editabile con linguaggio e pulsante Copia (solo codice, senza delimitatori Markdown).
+- **+ Checklist** aggiunge attività modificabili, spuntabili e cancellabili, con contatore.
+- **Copia MD** in alto copia tutte le note, incluse quelle chiuse, in Markdown compatibile con Obsidian. Incollare in Obsidian con Cmd+V o Ctrl+V. Il formato preserva titoli, stato espanso/compresso, testo, blocchi di codice e checklist. I colori e i font personalizzati restano in ChromeCallOuts e nel backup JSON, perché non hanno equivalenti standard Markdown.
+- Le note esistenti sono compatibili: nessuna modifica alla chiave di salvataggio; i nuovi blocchi vengono salvati automaticamente e inclusi nei backup JSON. Nessun terminale o esecuzione di comandi.
+
 ## Salvataggio automatico
 Ogni modifica viene salvata subito in un journal sincrono locale e in `chrome.storage.local`. Il pannello recupera la copia più recente all'apertura. Non esiste un pulsante Salva. La scritta in alto indica lo stato del salvataggio; eventuali errori sono segnalati.
 
@@ -22,4 +28,4 @@ Le note sono locali al profilo Chrome, non sincronizzate con altri computer. Per
 Permessi: `sidePanel`, `storage`. Nessun accesso alle pagine web, nessun servizio esterno. Chrome 116 o superiore.
 
 ## Verifica
-`node tests/autosave.test.cjs` — 14/14 verifiche del modello e del salvataggio con API simulate. `node --check` superato per entrambi i file JavaScript. Il collaudo del pannello nativo nel browser non è stato completato a causa di restrizioni dell'ambiente Chromium.
+Test originali del salvataggio in `tests/autosave.test.cjs` (14 verifiche della v1.0.0). Per v1.1.0: 16 controlli di normalizzazione ed esportazione Markdown eseguiti. Il collaudo UI e la regressione completa del salvataggio in Chrome reale restano da effettuare.
