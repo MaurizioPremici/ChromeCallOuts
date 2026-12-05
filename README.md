@@ -8,7 +8,7 @@ Estensione Chrome Manifest V3 con pannello laterale scuro e callout richiudibili
 - **Titolo personalizzabile:** i selettori **Barra**, **Titolo** e **Testo** sono indipendenti. **Auto** ripristina il contrasto automatico del titolo; le icone restano leggibili automaticamente. Anche le preferenze per i nuovi callout includono il colore del titolo.
 - **Riordino con trascinamento:** trascina la maniglia a sei punti a sinistra nella posizione desiderata. Una linea indica dove sarà inserita la nota; vicino ai bordi il pannello scorre. L’ordine viene salvato automaticamente. Restano disponibili le frecce nelle impostazioni.
 - **Ingranaggio per ogni callout** al posto dei tre puntini.
-- **Interfaccia solo note:** rimossi i blocchi Codice e Checklist. Gli eventuali contenuti già salvati sono convertiti una sola volta in normale testo modificabile, mantenendo codice, linguaggio e stato delle attività. Nessun contenuto viene scartato.
+- **Interfaccia solo note:** rimossi i blocchi Codice e Checklist. Gli eventuali contenuti già salvati sono convertiti una sola volta in normale testo modificabile, mantenendo codice, linguaggio e stato delle attività. I contenuti dei blocchi supportati dalle versioni precedenti restano leggibili e modificabili.
 
 ## Aggiornamento dalla versione precedente
 
@@ -52,6 +52,8 @@ Permessi: `sidePanel`, `storage`. Nessun accesso alle pagine web, nessun servizi
 node --test tests/*.test.cjs
 ```
 
-Le suite verificano salvataggio e recupero, migrazione dei vecchi blocchi, riordino, esportazione Markdown e colori del titolo. La suite autosave usa un archivio Chrome simulato.
+Nel repository, le suite verificano salvataggio e recupero, migrazione dei vecchi blocchi, riordino, esportazione Markdown e colori del titolo. La suite autosave usa un archivio Chrome simulato.
 
-Il test browser `tests/browser.test.py` carica invece l’estensione reale in un profilo Chromium temporaneo, tramite Playwright. Il workflow GitHub Actions esegue entrambe le verifiche e conserva screenshot e risultati. Il collaudo nel pannello laterale del Chrome dell’utente su macOS resta distinto da questa verifica su Linux.
+Il test browser `tests/browser.test.py` carica invece l’estensione reale in un profilo Chromium temporaneo, tramite Playwright. Il workflow GitHub Actions, avviabile manualmente, esegue entrambe le verifiche e conserva screenshot e risultati quando è disponibile un runner.
+
+**Stato della verifica 1.3.0:** 19 test Node superati, incluse le 14 verifiche interne autosave. Il test browser è predisposto ma non è stato eseguito: il runner GitHub non è partito. Non è quindi attestato un collaudo del trascinamento reale, del selettore colore nativo o del pannello laterale Chrome su macOS.
